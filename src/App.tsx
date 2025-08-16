@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useCallback, memo } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Float, Html, OrbitControls, DragControls } from '@react-three/drei'
 import { MathUtils } from 'three'
@@ -17,7 +17,7 @@ const geometries = [
   { geometry: new THREE.BoxGeometry(2.5, 2.5, 2.5) }
 ]
 
-function Geometries() {
+const Geometries = memo(function Geometries() {
   const n = 40
   const randProps = useMemo(() => Array.from({ length: n }, () => geometries[Math.floor(Math.random() * geometries.length)]), [])
   return randProps.map((prop, index) => {
@@ -32,22 +32,35 @@ function Geometries() {
       </Float>
     )
   })
-}
+})
 
 function DraggableScreen({
   position,
   rotation,
   children,
   onDragStart,
-  onDragEnd
+  onDragEnd,
+  onHoverChange
 }: {
   position: [number, number, number],
   rotation: [number, number, number],
   children: React.ReactNode,
   onDragStart: () => void,
-  onDragEnd: () => void
+  onDragEnd: () => void,
+  onHoverChange: (hovered: boolean) => void
 }) {
   const [pos, setPos] = useState<[number, number, number]>([0, 0, 0])
+  const [isHovered, setIsHovered] = useState(false)
+
+  const handlePointerEnter = () => {
+    setIsHovered(true)
+    onHoverChange(true)
+  }
+
+  const handlePointerLeave = () => {
+    setIsHovered(false)
+    onHoverChange(false)
+  }
 
   return (
     <group position={position} rotation={rotation}>
@@ -61,9 +74,15 @@ function DraggableScreen({
           setPos([newPos.x, newPos.y, newPos.z])
         }}
       >
-        <mesh position={[0, 8, 0]} castShadow>
-          <boxGeometry args={[2, 0.5, 0.2]} />
-          <meshStandardMaterial color="gray" />
+        <mesh
+          position={[0, 8, 0]}
+          rotation={[0, 0, Math.PI / 2]}
+          castShadow
+          onPointerEnter={handlePointerEnter}
+          onPointerLeave={handlePointerLeave}
+        >
+          <capsuleGeometry args={[0.25, 2, 4, 8]} />
+          <meshStandardMaterial color={isHovered ? "lightblue" : "blue"} />
         </mesh>
       </DragControls>
       <group position={pos}>
@@ -75,9 +94,14 @@ function DraggableScreen({
 
 function App() {
   const [orbitEnabled, setOrbitEnabled] = useState(true)
+  const [isHoveringHandle, setIsHoveringHandle] = useState(false)
+
+  const handleHoverChange = useCallback((hovered: boolean) => {
+    setIsHoveringHandle(hovered)
+  }, [])
 
   return (
-    <div style={{ width: '100vw', height: '100vh' }}>
+    <div style={{ width: '100vw', height: '100vh', cursor: isHoveringHandle ? 'grab' : 'default' }}>
       <Canvas camera={{ position: [0, 0, 22.5] }}>
         <hemisphereLight groundColor="red" />
         <DraggableScreen
@@ -85,9 +109,10 @@ function App() {
           rotation={[0, Math.PI * 0.25, 0]}
           onDragStart={() => setOrbitEnabled(false)}
           onDragEnd={() => setOrbitEnabled(true)}
+          onHoverChange={handleHoverChange}
         >
           <Html style={{ userSelect: 'none' }} castShadow receiveShadow occlude="blending" transform>
-            <iframe title="embed-left" width={500} height={400} src="https://threejs.org/" frameBorder={0} />
+            <iframe title="embed-left" width={700} height={500} src="https://threejs.org/" frameBorder={0} />
           </Html>
         </DraggableScreen>
         <DraggableScreen
@@ -95,6 +120,7 @@ function App() {
           rotation={[0, 0, 0]}
           onDragStart={() => setOrbitEnabled(false)}
           onDragEnd={() => setOrbitEnabled(true)}
+          onHoverChange={handleHoverChange}
         >
           <Html style={{ userSelect: 'none' }} castShadow receiveShadow occlude="blending" transform>
             <iframe title="embed" width={700} height={500} src="https://threejs.org/" frameBorder={0} />
@@ -105,9 +131,10 @@ function App() {
           rotation={[0, -Math.PI * 0.25, 0]}
           onDragStart={() => setOrbitEnabled(false)}
           onDragEnd={() => setOrbitEnabled(true)}
+          onHoverChange={handleHoverChange}
         >
           <Html style={{ userSelect: 'none' }} castShadow receiveShadow occlude="blending" transform>
-            <iframe title="embed-right" width={500} height={400} src="https://threejs.org/" frameBorder={0} />
+            <iframe title="embed-right" width={700} height={500} src="https://threejs.org/" frameBorder={0} />
           </Html>
         </DraggableScreen>
         <Geometries />
